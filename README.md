@@ -122,7 +122,7 @@ $VL3D web
 ```
 
 If you only have the source archives from the Releases pages of [vl3d-probecore](https://github.com/chloeyntu-byte/vl3d-probecore/releases) and [vl3d-rcprobe](https://github.com/chloeyntu-byte/vl3d-rcprobe/releases), unpack them and
-install them with `$PY -m pip install --no-index --no-build-isolation ./vl3d-probecore-0.1.0 ./vl3d-rcprobe-0.1.0`, into a Python that already has the
+install them with `$PY -m pip install --no-index --no-build-isolation ./vl3d-probecore-0.1.1 ./vl3d-rcprobe-0.1.1`, into a Python that already has the
 other packages, setuptools and wheel.
 
 ## Without the viewer
@@ -276,7 +276,7 @@ $VL3D web
 ```
 
 手上只有 [vl3d-probecore](https://github.com/chloeyntu-byte/vl3d-probecore/releases) 和 [vl3d-rcprobe](https://github.com/chloeyntu-byte/vl3d-rcprobe/releases) 的 Releases 源码压缩包时，解压后用
-`$PY -m pip install --no-index --no-build-isolation ./vl3d-probecore-0.1.0 ./vl3d-rcprobe-0.1.0` 安装；那个 Python 里要已经有上面其他的包、setuptools 和 wheel。
+`$PY -m pip install --no-index --no-build-isolation ./vl3d-probecore-0.1.1 ./vl3d-rcprobe-0.1.1` 安装；那个 Python 里要已经有上面其他的包、setuptools 和 wheel。
 
 ## License
 

@@ -159,7 +159,8 @@ test('where C and R rest on no real value: the most important gap is named, noth
   assert.deepEqual(common.basis({}), { c: null, r: null });
   assert.deepEqual(common.basis(checks([lack('Thickness and height'), lack('Dielectric constants')], [lack('Sheet resistance'), lack('Resistance per cut')])), { c: null, r: null });
   const got = common.basis(checks([lack('Thickness and height', 'M1', 'M2'), lack('Dielectric constants', '')], [lack('Sheet resistance'), lack('Resistance per cut', 'V1')]));
-  assert.deepEqual([got.c.text, got.c.kind, got.r.text, got.r.role], ['placeholder heights', 'warn', 'assumed via R', 'via']);
+  assert.deepEqual([got.c.text, got.c.kind, got.r.text, got.r.role], ['placeholder heights: M1, M2', 'warn', 'assumed via R: V1', 'via'], 'one or two layers are named in the hint itself');
+  assert.equal(common.basis(checks([lack('Thickness and height', 'M1', 'M2', 'M3')], [])).c.text, 'placeholder heights');
   assert.match(got.c.title, /height is known for M1, M2: this value can be far off/);
   assert.equal(common.basis(checks([lack('Thickness and height'), lack('Dielectric constants', '')], [])).c.text, 'assumed dielectric');
 });
@@ -410,4 +411,44 @@ test('labels that had to give way keep a line to their point', () => {
 test('progress in the panel: a count of things, or per cent', () => {
   assert.deepEqual([par.amountOf({ done: 3, total: 9 }), par.amountOf({ done: 0.25, total: 1 }), par.amountOf({ done: 0, total: 0 }), par.amountOf(null)],
     [{ value: 3, max: 9 }, { value: 0.25, max: undefined }, { value: undefined, max: undefined }, { value: undefined, max: undefined }]);
+});
+
+test('the backend was started again: an extraction under way goes on with a new session, once; one that is over is not repeated unasked', async () => {
+  const calls = [];
+  const link = { open: async () => { calls.push('open'); }, reopen: async (lost) => { calls.push(lost); return 'new'; } };
+  const run = () => ({ sessionId: 'old', seconds: 0, jobId: 'j', pages: new Map([['a', 1]]) });
+  const at = { settings: {}, stale: '' };
+  const going = run();
+  assert.equal(await par.sessionInstead(going, 'old', link, at), 'new');
+  assert.deepEqual([going.sessionId, going.jobId, going.pages.size, calls], ['new', null, 0, ['open', 'old']]);
+  assert.equal(await par.sessionInstead(going, 'old', link, at), 'new', 'the second table asks with the old id, too');
+  assert.equal(await par.sessionInstead(going, 'new', link, at), null, 'not again and again');
+  assert.equal(await par.sessionInstead({ ...run(), seconds: 9 }, 'old', link, at), null);
+  assert.equal(await par.sessionInstead(run(), 'old', link, { ...at, stale: 'The layout has changed since' }), null);
+  assert.equal(calls.length, 2);
+});
+
+test('a lost session is opened once for all requests that find it gone', async () => {
+  const { api } = fakeApi();
+  let opened = 0;
+  const alive = () => `s${opened}`;
+  api.backend = { json: async (path, body) => {
+    if (path === '/session') { opened += 1; await new Promise((resolve) => { setTimeout(resolve, 5); }); return { sessionId: alive() }; }
+    if (body.sessionId !== alive()) throw Object.assign(new Error(`unknown session ${body.sessionId}`), { code: 'RCP-E4004' });
+    return { ok: body.sessionId };
+  } };
+  const link = common.createLink(api);
+  await link.open(common.modeSettings(api));
+  const lost = link.id();
+  opened += 1;                                      // the service has forgotten it
+  assert.deepEqual(await Promise.all([link.client.table({ sessionId: lost }), link.client.netOf({ sessionId: lost })]), [{ ok: 's3' }, { ok: 's3' }]);
+  assert.equal(await link.reopen(lost), 's3');
+});
+
+test('the panel shows the share the task area shows', () => {
+  const row = (more) => ({ id: 'full', source: 'rcprobe', state: 'running', known: true, fraction: 0.18999, ...more });
+  assert.deepEqual(par.shareInTasks([{ id: 'full', source: 'iprobe', state: 'running', known: true, fraction: 0.5 }, row({ detail: '3 of 9 nets ready' })]), { label: 'extracting: 3 of 9 nets ready', value: 0.18, max: undefined });
+  assert.deepEqual(par.shareInTasks([row({ id: 'final', fraction: 1 })]).value, 0.99);
+  assert.deepEqual(par.shareInTasks([row({ known: false })]), { value: undefined, max: undefined });
+  assert.equal(par.shareInTasks([row({ state: 'done' })]), null);
 });

@@ -797,7 +797,32 @@ try {
     await shot(vpage, 'vl3d-quick-placeholder-dark.png', { viewer: true });
     await hint.click();
     await vpage.getByText('All metal thicknesses are placeholders').waitFor({ timeout: 15000 });
+    await vpage.keyboard.press('Escape');                       // the Technology window is over the dock
+    await vpage.getByText('All metal thicknesses are placeholders').waitFor({ state: 'hidden', timeout: 15000 });
     step('viewer: placeholder heights are named beside the numbers');
+  }
+  if (!custom) {
+    // the backend ends in between: an extraction finds its way back without a word, one that is over says that it is gone
+    const health = () => vpage.evaluate(async () => (await fetch('/api/services/probe-core/health')).json());
+    const activate = (id) => vpage.evaluate((mode) => window.VL3D.modes.activate(mode), id);
+    const running = () => vpage.locator('.vl3d-task[data-source="rcprobe"][data-state="running"]').count();
+    const extracted = () => vpage.waitForFunction(() => document.querySelectorAll('.vl3d-dock .vl3d-kit-tr[data-key]').length >= 3 && !document.querySelector('.vl3d-dock .vl3d-kit-dot.is-pending')
+      && /nets extracted in/.test(document.querySelector('details[data-mode="rc-parasitics"]')?.textContent || ''), null, { timeout: 60000 });
+    const { pid } = await health();
+    process.kill(pid, 'SIGKILL');
+    await vpage.evaluate(() => window.VL3D.modes.deactivate());
+    await activate('rc-parasitics');
+    await vpage.locator('.rcp-prompt button', { hasText: 'Run full extraction' }).click();
+    await extracted();
+    assert.notEqual((await health()).pid, pid);
+    await vpage.waitForTimeout(1500);
+    assert.equal(await running(), 0, 'nothing goes on in the task area');
+    process.kill((await health()).pid, 'SIGKILL');
+    await vpage.locator('.vl3d-dock .vl3d-kit-tab', { hasText: 'Couplings' }).click();
+    await vpage.waitForFunction(() => document.querySelector('.rcp-prompt') && /was started again/.test(document.querySelector('.rcp-status').textContent), null, { timeout: 60000 });
+    await vpage.locator('.rcp-prompt button', { hasText: 'Run full extraction' }).click();
+    await extracted();
+    step('viewer: the backend was killed, extractions go on');
   }
   step('no console errors');
   report.ok = true;

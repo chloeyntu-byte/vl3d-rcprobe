@@ -65,7 +65,8 @@ export function createFollower(tasks, client, { interval = 400, wait = (ms) => n
       let job = null;
       try { job = await client.job(jobId); lost = 0; } catch (error) {
         lost += 1;
-        if (error.code === 'RCP-E4004' || lost > 5) { row?.fail(errorText(error)); return; }
+        if (error.code === 'RCP-E4004') { row?.fail('The analysis service was started again: this work is gone.'); return; }
+        if (lost > 5) { row?.fail(errorText(error)); return; }
       }
       if (job) {
         row ||= job.state === 'running' ? tasks.start({ ...spec, elapsedS: job.elapsedSeconds }) : null;

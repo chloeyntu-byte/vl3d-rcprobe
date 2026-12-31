@@ -53,6 +53,27 @@ export function sortParam(value) {
 const runs = new Map();            // layout key -> { layout, sessionId, conventions, options, tech, seconds }
 export function forgetRuns() { runs.clear(); }
 
+/**
+ * The session an extraction goes on with when the backend no longer has its own - it was restarted (pure for a given `link`; tested).
+ * Once, for one that is under way and of what is on screen; otherwise `null`: what it had found is gone, and starting over is for the user.
+ */
+export async function sessionInstead(run, lost, link, { settings, stale }) {
+  if (run.sessionId !== lost) return run.sessionId;                   // the other table has been here
+  if (stale || run.seconds || run.reopened) return null;
+  run.reopened = true;
+  await link.open(settings);                                          // the one that is remembered may be the lost one
+  run.sessionId = await link.reopen(lost);
+  run.jobId = null;
+  run.pages.clear();
+  return run.sessionId;
+}
+
+/** What the task area shows of the extraction, for the panel: the same numbers at the same time; null without a row that knows (pure; tested). */
+export function shareInTasks(list) {
+  const row = list.find((task) => task.source === 'rcprobe' && ['full', 'final'].includes(task.id) && task.state === 'running');
+  return row ? { ...(row.id === 'full' && row.detail ? { label: `extracting: ${row.detail}` } : {}), value: row.known && row.fraction != null ? Math.min(0.99, Math.floor(row.fraction * 100 + 1e-6) / 100) : undefined, max: undefined } : null;
+}
+
 /** What kit.progress shows: a count of things, or a share as per cent - "0 / 1" would say nothing (pure; tested). */
 export const amountOf = (job) => (!(job?.total > 0) ? { value: undefined, max: undefined } : job.total > 1 ? { value: job.done, max: job.total } : { value: job.done / job.total, max: undefined });
 
@@ -72,7 +93,12 @@ export async function activate(api, ctx) {
   const { client } = link;
   // of the session a table was made on: it is not opened again, and what a finished extraction has answered is not asked again
   const { tasks } = api.ui;
-  const tableClient = createClient(viewerTransport(api), { tasks });
+  const tableClient = createClient(viewerTransport(api), { tasks, reopen: async (lost) => {
+    const id = await sessionInstead(run, lost, link, { settings, stale: staleReason(run, current()) });
+    if (!id) throw Object.assign(new Error('The analysis service was started again, and what it had extracted is gone. Run the extraction again.'), { code: 'RCP-E4004' });
+    for (const { source, id: row, title, state } of tasks.list()) if (source === 'rcprobe' && row === 'final' && state !== 'done') tasks.start({ id: row, title }).cancelled();      // it comes again
+    return id;
+  } });
   const askTable = tableClient.table;
   tableClient.table = async (body) => {
     const { pages } = run; const key = JSON.stringify({ ...body, resume: undefined });
@@ -207,12 +233,12 @@ export async function activate(api, ctx) {
         jobBox.append(el('p', 'rcp-fine', `${nets.toLocaleString('en-US')} nets, preliminary: first use of this technology. The final values replace them by themselves.`));
         refining = kit.progress(jobBox, {});
       }
-      refining.update({ label: state.text, ...amountOf(state.draft.running ? state.draft : null) });
+      refining.update({ label: state.text, ...(shareInTasks(tasks.list()) || amountOf(state.draft.running ? state.draft : null)) });
       return;
     }
     refining = null;
     if (state.pending > 0 && state.missing > 0) {
-      const amount = amountOf(state.job);
+      const amount = shareInTasks(tasks.list()) || amountOf(state.job);
       if (!progress) { jobBox.textContent = ''; progress = kit.progress(jobBox, { onCancel: () => tables[tabs.active].cancel() }); }
       progress.update({ label: state.text, ...amount });
       return;
@@ -395,7 +421,13 @@ export async function activate(api, ctx) {
       onJobs: (jobs) => { run.jobId = jobs.table || run.jobId; followTable((...args) => followJob(api, tableClient, ...args), jobs, run, () => { if (!signal.aborted) for (const table of Object.values(tables)) table.refresh(); }); },
       onRowUpdate: (row) => { if (!staleReason(run, current())) detail.update(row, kind); },
       onStatus: (state) => {
-        if (state.error) { if (state.error.code === 'RCP-E4004') { runs.delete(runKey()); run = null; prompt(); } else fail(state.error); return; }
+        if (state.error) {
+          run?.row?.fail(errorText(state.error));       // the row of the click, when no job ever followed
+          if (run) run.row = null;
+          if (state.error.code === 'RCP-E4004') { runs.delete(runKey()); run = null; prompt(); }
+          fail(state.error);
+          return;
+        }
         if (tabs?.active === kind || !tabs) renderJob(state);
         tabs?.setNote(kind, state.pending > 0 && !state.total ? '…' : state.total.toLocaleString('en-US'));
         const waiting = container.querySelector('.rcp-computing');
@@ -418,7 +450,7 @@ export async function activate(api, ctx) {
     renderStale();
     const box = el('div', 'rcp-prompt');
     main.append(box);
-    kit.empty(box, { icon: 'columns', title: 'Full extraction', text: 'R and C of every net, with all couplings between them. It takes from a few seconds to about half a minute; the 3D view stays usable.',
+    kit.empty(box, { icon: 'columns', title: 'Full extraction', text: 'R and C of every net, with all couplings between them. A small block takes seconds, one with a thousand nets a few minutes; the 3D view stays usable meanwhile.',
       actions: [{ label: 'Run full extraction', primary: true, onClick: () => extract() }] });
   }
   function showTables(active) {
@@ -557,6 +589,7 @@ export async function activate(api, ctx) {
     } catch (error) { if (picked === key) fail(error); }
   }
   const off = [offHover,
+    api.on('tasks:changed', ({ tasks: list }) => { const share = shareInTasks(list); if (share) (refining || progress)?.update(share); }),
     api.on('pick', (pick) => {                                      // metal without a net name is no selection of the viewer
       if (picking || !pick || pick.shapeIndex == null || pick.netKey || pick.pin || pick.button === 2) return;
       follow({ kind: 'shape', label: `${pick.layer} metal`, name: null, netKeys: [], indices: [pick.shapeIndex] }, `shape ${pick.shapeIndex}`);

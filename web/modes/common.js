@@ -87,7 +87,8 @@ export function techFromStack(api) {
   const layers = (api.stack.layers() || []).map((layer) => {
     const electrical = layer.electrical || {};
     return { ...electrical, name: layer.name, kind: electrical.kind || layer.semantic || 'other', zBottomUm: layer.zBottomUm, zTopUm: layer.zTopUm,
-      ...(layer.lowerLayer ? { lowerLayer: layer.lowerLayer } : {}), ...(layer.upperLayer ? { upperLayer: layer.upperLayer } : {}) };
+      ...(layer.lowerLayer ? { lowerLayer: layer.lowerLayer } : {}), ...(layer.upperLayer ? { upperLayer: layer.upperLayer } : {}),
+      ...(layer.lowerLayers ? { lowerLayers: layer.lowerLayers } : {}), ...(layer.upperLayers ? { upperLayers: layer.upperLayers } : {}) };
   }).filter((layer) => KINDS.includes(layer.kind));
   const tech = { schema: 'rcprobe.tech.v1', name: 'from-viewer-stack', layers };
   const dielectrics = api.stack.dielectrics?.();
@@ -106,13 +107,19 @@ const isUser = (sources) => Object.values(sources || {}).includes('user');
 /**
  * The technology with the edits that change what is connected to what - the role of a layer, which layer it stands for, what a via joins, a
  * layer the profile does not have - as rcprobe.tech.v1, or null without such edits. The layout is indexed anew with it.
+ *
+ * A cut that lands on several layers has them in `lowerLayers` / `upperLayers` (viewer 1.3.1); they go along as they are. Without
+ * a list the table names one layer below each cut, also where an imported profile has more: a contact on poly or diffusion is then
+ * given both, or every device terminal of the layout would lose its metal.
  */
 export function editedStructure(api) {
   const table = api.tech?.export?.();
   if (!(table?.layers || []).some(({ sources = {} }) => ['role', 'sameAs', 'lowerLayer', 'upperLayer'].some((key) => sources[key] === 'user'))) return null;
   const base = techFromStack(api);
   const known = new Map((api.stack.layers() || []).map((layer) => [layer.name, layer.electrical || {}]));
-  const layers = table.layers.filter((layer) => ROLES[layer.role] && !layer.sameAs).map(({ sources, limits, role, ...layer }) => ({ ...known.get(layer.name), ...Object.fromEntries(Object.entries(layer).filter(([, value]) => value != null)), kind: ROLES[role] }));
+  const under = table.layers.filter((layer) => ['poly', 'active'].includes(layer.role) && !layer.sameAs).map((layer) => layer.name);
+  const lands = ({ role, lowerLayer, lowerLayers }) => (!lowerLayers?.length && role === 'contact' && under.includes(lowerLayer) ? { lowerLayers: under } : {});
+  const layers = table.layers.filter((layer) => ROLES[layer.role] && !layer.sameAs).map(({ sources, limits, role, ...layer }) => ({ ...known.get(layer.name), ...Object.fromEntries(Object.entries(layer).filter(([, value]) => value != null)), ...lands({ role, ...layer }), kind: ROLES[role] }));
   const extra = Object.fromEntries(['dielectrics', 'substrate', 'defaultEpsilonR'].filter((key) => table[key] != null).map((key) => [key, table[key]]));
   return { ...base, name: 'edited-in-viewer', layers, ...extra, aliases: { ...base.aliases, ...table.aliases } };
 }
@@ -162,6 +169,8 @@ const HINTS = {
   sheet: { text: 'assumed sheet R', kind: 'warn', role: 'metal', say: 'No real sheet resistance or conductivity is known for' },
   cuts: { text: 'assumed via R', kind: 'neutral', role: 'via', say: 'No real resistance per cut is known for' },
 };
+/** One or two layers are named in the hint itself, more of them in its title. */
+const gap = (text, layers) => (layers.length && layers.length <= 2 ? `${text}: ${layers.join(', ')}` : text);
 /**
  * What C and R on show rest on where the technology has no real value: { c, r }, each null or { text, kind, title, role } (pure for a given
  * `api.tech`; tested). The viewer keeps the list of what RCprobe needs; the most important gap is named.
@@ -173,7 +182,7 @@ export function basis(api) {
     for (const [hint, check] of pairs) if (check) {
       const { say, ...rest } = HINTS[hint];
       const layers = check.layers.filter(Boolean);
-      return { ...rest, title: `${say}${layers.length ? ` ${layers.slice(0, 8).join(', ')}${layers.length > 8 ? ` and ${layers.length - 8} more` : ''}` : ''}: this value can be far off. Click to enter them in the Technology window.` };
+      return { ...rest, text: gap(rest.text, layers), title: `${say}${layers.length ? ` ${layers.slice(0, 8).join(', ')}${layers.length > 8 ? ` and ${layers.length - 8} more` : ''}` : ''}: this value can be far off. Click to enter them in the Technology window.` };
     }
     return null;
   };
@@ -194,7 +203,7 @@ export function basisButton(api, hint) {
 export function fileBasis(session, { file, how = '' }, kit) {
   const layers = (session?.layers || []).filter((layer) => ['metal', 'poly', 'via', 'contact'].includes(layer.kind));
   const lack = (...what) => layers.filter((layer) => (layer.assumed || []).some((note) => what.includes(String(note).split(' ')[0]))).map((layer) => layer.name);
-  const hint = ({ text, kind, say }, names) => kit.badge(text, { kind, title: `${say}${names.length ? ` ${names.join(', ')}` : ''}: this value can be far off. ${how}` });
+  const hint = ({ text, kind, say }, names) => kit.badge(gap(text, names), { kind, title: `${say}${names.length ? ` ${names.join(', ')}` : ''}: this value can be far off. ${how}` });
   const [z, r] = [lack('z'), lack('conductivity', 'sheetResistance')];
   const plain = (session?.technology?.assumed || []).some((note) => /^dielectric/.test(note));
   return { c: !session ? null : z.length || !file ? hint(HINTS.heights, z) : plain ? hint(HINTS.dielectric, []) : null, r: r.length ? hint(HINTS.sheet, r) : null };
@@ -264,15 +273,18 @@ export function ensureSession(api, client, settings, { task = null } = {}) {
 export function createLink(api) {
   let session = null;
   let settings = null;
-  const client = createClient(viewerTransport(api), {
-    tasks: api.ui.tasks,
-    reopen: async (lost) => {
-      if (session?.sessionId === lost) { forgetSessions(); session = await ensureSession(api, client, settings); }
-      return session.sessionId;
-    },
-  });
+  let reopening = null;
+  /** The id of a session that is there in place of the `lost` one; two requests that find it gone share the way back. */
+  const reopen = async (lost) => {
+    if (session?.sessionId === lost) {
+      reopening ||= (async () => { forgetSessions(); session = await ensureSession(api, client, settings); })().finally(() => { reopening = null; });
+      await reopening;
+    }
+    return session.sessionId;
+  };
+  const client = createClient(viewerTransport(api), { tasks: api.ui.tasks, reopen });
   return {
-    client,
+    client, reopen,
     async open(next, options) { settings = next; session = await ensureSession(api, client, next, options); return session; },
     get session() { return session; },
     id: () => session?.sessionId ?? null,

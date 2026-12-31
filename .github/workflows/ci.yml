@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: chloeyntu-byte/layout-3d-viewer
-          ref: v1.3.0
+          ref: v1.3.1
           path: viewer
       - run: npm ci
         working-directory: viewer

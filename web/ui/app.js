@@ -14,7 +14,16 @@ import { DEFAULT_SETTINGS, describe, exportSettings, importSettings, sanitize, s
 
 const $ = (id) => document.getElementById(id);
 const transport = httpTransport('');
-const client = createClient(transport, { tasks });
+const client = createClient(transport, { tasks, reopen: (lost) => reopenSession(lost) });
+/** The service was started again and knows the layout no more: it is opened as before, once for all requests that find out. */
+let reopening = null;
+async function reopenSession(lost) {
+  if (app.session?.sessionId === lost) {
+    reopening ||= client.runJob('/ui-api/open', app.opened, { lost: false }).then((info) => { app.session = info; }).finally(() => { reopening = null; });
+    await reopening;
+  }
+  return app.session.sessionId;
+}
 const follow = createFollower(tasks, client);
 
 // ---------------------------------------------------------------- storage (fails soft)
@@ -165,7 +174,7 @@ function jobStatus(state, kind) {
   $(kind === 'couplings' ? 'nCouplings' : 'nNets').textContent = state.total.toLocaleString('en-US');
   if (kind !== app.tab) return;
   const table = app.tables[kind];
-  if (state.error) { status({ text: errorText(state.error), kind: 'error' }); return; }
+  if (state.error) { app.run?.row?.fail(errorText(state.error)); if (app.run) app.run.row = null; status({ text: errorText(state.error), kind: 'error' }); return; }
   const running = state.pending > 0;
   status({ text: state.text, running,
     action: state.draft && !state.missing ? null : running ? { label: 'Cancel', run: () => table.cancel() } : state.cancelled ? { label: 'Continue', run: () => table.resume() } : null });
@@ -342,6 +351,7 @@ async function openLayout(layout, tech, { net, view, run } = {}) {
     body.tech = tech || null;
     const info = await client.runJob('/ui-api/open', body, { lost: false, task: { id: 'session', title: `Indexing ${base(layout)}`, stages: INDEXING, kind: `session ${layout}` } });
     app.session = info;
+    app.opened = body;
     app.layout = info.layoutPath;
     app.tech = info.techPath || null;
     renderSummary();
@@ -465,7 +475,7 @@ async function applySettings(next) {
 function wire() {
   app.modeForm = kit.form($('mode'), { fields: [{ id: 'mode', type: 'segmented', label: 'Mode', value: 'quick', options: [['quick', 'Quick', 'One net in a few seconds'], ['full', 'Full extraction', 'R and C of every net']] }],
     onChange: ({ mode }) => { showMode(mode); syncUrl(mode === 'quick' ? app.quick.net() : null); } });
-  kit.empty($('prompt'), { icon: 'columns', title: 'Full extraction', text: 'R and C of every net, with all couplings between them. It takes from a few seconds to about half a minute.',
+  kit.empty($('prompt'), { icon: 'columns', title: 'Full extraction', text: 'R and C of every net, with all couplings between them. A small block takes seconds, one with a thousand nets a few minutes.',
     actions: [{ label: 'Run full extraction', primary: true, onClick: () => runFull(app.quick.net()) }] });
   setIcon($('openBtn'), 'folder', 'Open…');
   setIcon($('settingsBtn'), 'settings', 'Settings');
