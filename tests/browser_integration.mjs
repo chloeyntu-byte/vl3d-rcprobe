@@ -186,7 +186,7 @@ try {
   const errors = [];
   const watch = (p, tag) => {
     p.on('pageerror', (e) => errors.push(`${tag}: ${e.message}`));
-    p.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push(`${tag}: ${m.text()} ${m.location()?.url || ""}`.trim()); });
+    p.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text() + (m.location()?.url || ''))) errors.push(`${tag}: ${m.text()} ${m.location()?.url || ""}`.trim()); });
   };
 
   // ================================================================ standalone window
