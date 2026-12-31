@@ -1,0 +1,41 @@
+{
+  "id": "rcprobe",
+  "name": "RCprobe",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "minViewerVersion": "1.3.0",
+  "entry": "web/plugin.js",
+  "description": "Parasitic R and C: one net in a few seconds while it is being drawn, or a full extraction of every net with all couplings (engineering estimate, not sign-off).",
+  "activation": "lazy",
+  "technology": ["dielectrics", "roles", "connections", "widths"],
+  "modes": [
+    {
+      "id": "rc-quick",
+      "title": "Quick: one net",
+      "shortLabel": "Quick",
+      "description": "Search or click a net: its R, its C and the five strongest couplings in a few seconds",
+      "order": 20,
+      "requires": { "layout": true, "backend": true }
+    },
+    {
+      "id": "rc-parasitics",
+      "title": "Full extraction",
+      "shortLabel": "Full",
+      "description": "R and C of every net and the couplings between nets, on request; rows select and colour nets in 3D",
+      "order": 30,
+      "requires": { "layout": true, "backend": true }
+    },
+    {
+      "id": "rc-coupling",
+      "title": "Coupling neighbours",
+      "shortLabel": "Coupling",
+      "description": "Strongest capacitive neighbours of the selected net, with links to where they couple",
+      "order": 50,
+      "requires": { "layout": true, "backend": true }
+    }
+  ],
+  "backend": {
+    "service": "probe-core",
+    "command": ["{python}", "-m", "probecore.serve", "--port", "{port}"]
+  }
+}

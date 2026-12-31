@@ -1,0 +1,29 @@
+{
+  "schema": "rcprobe.tech.v1",
+  "name": "generic-4m-fictional",
+  "description": "Entirely fictional 1-poly / 4-metal stack for examples and tests. Conductivities are generic textbook values (copper 5.8e7 S/m, aluminium 3.5e7 S/m); dielectric is SiO2-like (epsilon_r 3.9). Not a real process.",
+  "layers": [
+    {"name": "POLY", "kind": "poly", "zBottomUm": 0.30, "zTopUm": 0.45, "sheetResistanceOhmSq": 8.0},
+    {"name": "CONT", "kind": "contact", "lowerLayer": "POLY", "upperLayer": "M1", "zBottomUm": 0.45, "zTopUm": 0.80,
+     "resistancePerCutOhm": 15.0, "cutSizeUm": [0.15, 0.15]},
+    {"name": "M1", "kind": "metal", "zBottomUm": 0.80, "zTopUm": 1.10, "conductivitySPerM": 5.8e7,
+     "rhoVsWidth": [[0.15, 0.024], [0.5, 0.020], [2.0, 0.0175]]},
+    {"name": "V1", "kind": "via", "lowerLayer": "M1", "upperLayer": "M2", "zBottomUm": 1.10, "zTopUm": 1.50,
+     "resistancePerCutOhm": 2.0, "cutSizeUm": [0.2, 0.2]},
+    {"name": "M2", "kind": "metal", "zBottomUm": 1.50, "zTopUm": 1.80, "conductivitySPerM": 5.8e7},
+    {"name": "V2", "kind": "via", "lowerLayer": "M2", "upperLayer": "M3", "zBottomUm": 1.80, "zTopUm": 2.20,
+     "resistancePerCutOhm": 2.0, "cutSizeUm": [0.2, 0.2]},
+    {"name": "M3", "kind": "metal", "zBottomUm": 2.20, "zTopUm": 2.50, "conductivitySPerM": 5.8e7},
+    {"name": "V3", "kind": "via", "lowerLayer": "M3", "upperLayer": "M4", "zBottomUm": 2.50, "zTopUm": 3.20,
+     "resistancePerCutOhm": 0.5, "cutSizeUm": [0.4, 0.4]},
+    {"name": "M4", "kind": "metal", "zBottomUm": 3.20, "zTopUm": 5.20, "conductivitySPerM": 3.5e7}
+  ],
+  "dielectrics": [
+    {"name": "FOX", "zBottomUm": 0.0, "zTopUm": 0.80, "epsilonR": 3.9},
+    {"name": "IMD", "zBottomUm": 0.80, "zTopUm": 3.20, "epsilonR": 3.6},
+    {"name": "TOP", "zBottomUm": 3.20, "zTopUm": 8.00, "epsilonR": 4.1}
+  ],
+  "substrate": {"zTopUm": 0.0, "epsilonR": 11.9, "resistivityOhmCm": 10},
+  "defaultEpsilonR": 3.9,
+  "aliases": {"METAL1": "M1", "METAL2": "M2", "METAL3": "M3", "METAL4": "M4"}
+}

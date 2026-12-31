@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RCprobe — parasitics</title>
+<link rel="stylesheet" href="./kit/kit.css">
+<link rel="stylesheet" href="./kit/tasks.css">
+<link rel="stylesheet" href="./table/detail.css">
+<link rel="stylesheet" href="./modes/modes.css">
+<link rel="stylesheet" href="./ui/app.css">
+<script>
+  // theme before first paint: stored choice, else dark like the viewer
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('rcprobe.ui.theme'); } catch (e) { t = null; }
+    if (t !== 'light' && t !== 'dark') t = 'dark';
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
+</head>
+<body>
+<div id="app" class="app">
+  <header class="top">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span><strong>RCprobe</strong><span class="brand-sub">parasitics</span></div>
+    <dl class="summary" id="summary" aria-label="Layout, technology and conventions">
+      <div><dt>Layout</dt><dd id="sumLayout">—</dd></div>
+      <div><dt>Technology</dt><dd id="sumTech">—</dd></div>
+      <div><dt>Devices</dt><dd id="sumDevices">—</dd></div>
+      <div><dt>Accuracy</dt><dd id="sumAccuracy">—</dd></div>
+    </dl>
+    <div class="mode" id="mode"></div>
+    <div class="top-actions">
+      <button type="button" class="vl3d-kit-btn is-quiet" id="openBtn" title="Open a layout (server-side path)"></button>
+      <button type="button" class="vl3d-kit-btn is-quiet" id="settingsBtn" title="Conventions, net classes, precision, technology tools, viewer"></button>
+      <button type="button" class="vl3d-kit-btn is-quiet" id="envBtn" title="Environment check (rcprobe doctor)"></button>
+      <button type="button" class="vl3d-kit-btn is-primary" id="viewerBtn"></button>
+      <button type="button" class="vl3d-kit-btn is-quiet is-icon" id="themeBtn" aria-label="Switch light / dark theme"></button>
+    </div>
+  </header>
+  <div class="hints" id="hints" hidden></div>
+  <main class="work">
+    <section class="quick" id="quick" aria-label="One net"></section>
+    <section class="tables" id="full" aria-label="Parasitics tables" hidden>
+      <div class="tabs" role="tablist" aria-label="Table">
+        <button type="button" role="tab" id="tabNets" aria-controls="paneNets" aria-selected="true">Nets <span class="tab-n" id="nNets"></span></button>
+        <button type="button" role="tab" id="tabCouplings" aria-controls="paneCouplings" aria-selected="false" tabindex="-1">Couplings <span class="tab-n" id="nCouplings"></span></button>
+      </div>
+      <div class="pane" id="paneNets" role="tabpanel" aria-labelledby="tabNets"></div>
+      <div class="pane" id="paneCouplings" role="tabpanel" aria-labelledby="tabCouplings" hidden></div>
+      <div class="prompt" id="prompt" hidden></div>
+    </section>
+    <section class="start" id="start" hidden>
+      <div class="welcome" id="welcome" hidden>
+        <h1>Open a layout</h1>
+        <p>RCprobe estimates R and C of every net of a schema-v2 layout JSON (as written by Layout 3D Viewer imports) and lists them like a PEX result browser. Give the path of the layout on this machine.</p>
+        <button type="button" class="vl3d-kit-btn is-primary" id="welcomeOpen">Open layout…</button>
+      </div>
+    </section>
+    <aside class="detail" id="detail" aria-label="Selected row" hidden></aside>
+  </main>
+  <footer class="status" role="status">
+    <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+    <span id="statusText">ready</span>
+    <button type="button" class="vl3d-kit-btn is-quiet small" id="jobBtn" hidden>Cancel</button>
+    <span class="status-spring"></span>
+    <span class="status-note">Engineering estimate — not sign-off extraction.</span>
+    <span class="status-note" id="appVersion"></span>
+  </footer>
+</div>
+
+<dialog id="openDlg" class="dlg" aria-labelledby="openTitle">
+  <form method="dialog" id="openForm">
+    <h2 id="openTitle">Open layout</h2>
+    <p class="dlg-note">Paths are read by the RCprobe server on this machine (the browser does not upload files).</p>
+    <label class="field"><span>Layout JSON</span><input id="openLayout" type="text" required spellcheck="false" placeholder="/path/to/top.json.gz"></label>
+    <label class="field"><span>Technology <small>(rcprobe.tech.v1 or a VL3D layer profile; empty = textbook defaults)</small></span><input id="openTech" type="text" spellcheck="false" placeholder="/path/to/process.tech.json"></label>
+    <div class="tech-check" id="techCheck" aria-live="polite"></div>
+    <div class="recent" id="recentBox">
+      <h3>Recent</h3>
+      <ul id="recentList"></ul>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="vl3d-kit-btn is-quiet" id="checkTech">Check technology</button>
+      <span class="status-spring"></span>
+      <button type="button" class="vl3d-kit-btn is-quiet" value="cancel" id="openCancel">Cancel</button>
+      <button type="submit" class="vl3d-kit-btn is-primary" value="ok" id="openOk">Open</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="settingsDlg" class="dlg dlg-wide" aria-labelledby="setTitle">
+  <form method="dialog" id="settingsForm">
+    <h2 id="setTitle">Settings</h2>
+    <p class="dlg-note">Saved in this browser. Command-line options of <code>rcprobe ui</code> override them for this run.</p>
+    <div class="set-grid">
+      <fieldset>
+        <legend>Device interiors</legend>
+        <label class="field"><span>Convention</span>
+          <select id="sDeviceMode"><option value="ideal">ideal (sign-off "ideal xcell"): neighbours only</option><option value="exclude">excluded</option><option value="conductor">ordinary conductor</option></select></label>
+        <label class="field"><span>Device cells <small>(globs of instance masters, used when the layout has no device scopes)</small></span><input id="sDevicePatterns" type="text" spellcheck="false" placeholder="nch*, pch*, mom*"></label>
+        <label class="check"><input id="sMergeSub" type="checkbox"> merge substrate capacitance into ground</label>
+        <label class="field"><span>Same-named pieces</span>
+          <select id="sVirtual"><option value="all">joined into one net (virtual connect)</option><option value="none">separate nets (NAME, NAME#2, …)</option></select></label>
+        <label class="field"><span>Fill metal <small>(pieces without a name that nothing is connected to)</small></span>
+          <select id="sFill"><option value="together">one net, “floating metal”</option><option value="separate">every piece a net of its own (slow)</option></select></label>
+        <label class="field"><span>What counts <small>(for comparing with a rule-based extraction)</small></span>
+          <select id="sConvention"><option value="physical">as the fields are</option><option value="signoff">as sign-off extractors count</option></select></label>
+      </fieldset>
+      <fieldset>
+        <legend>Net classes</legend>
+        <label class="field"><span>Ground <small>(name globs)</small></span><input id="sGround" type="text" spellcheck="false" placeholder="*VSS*, *GND*, VSUB*"></label>
+        <label class="field"><span>Power</span><input id="sPower" type="text" spellcheck="false" placeholder="*VDD*, *VCC*"></label>
+        <p class="dlg-note">Empty fields use the defaults. C → ground sums the capacitance to every ground-class net.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Computation</legend>
+        <label class="field"><span>Precision</span>
+          <select id="sAccuracy"><option value="coarse">coarse (fast)</option><option value="fine">fine (finer mesh, slower)</option></select></label>
+        <label class="check"><input id="sAutoR" type="checkbox"> compute R of every net</label>
+        <label class="field"><span>…only for nets up to <small>(rectangles; 0 = automatic)</small></span><input id="sRMax" type="number" min="0" step="1000"></label>
+        <label class="field"><span>Cache directory <small>(server-side; empty = memory only)</small></span><input id="sCache" type="text" spellcheck="false"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Technology and layers</legend>
+        <label class="field"><span>Layer map <small>(layout layer → technology layer by role; empty = names and z only)</small></span><input id="sLayerMap" type="text" spellcheck="false" placeholder="/path/to/layer-map.json"></label>
+        <div class="row-btns">
+          <button type="button" class="vl3d-kit-btn is-quiet" id="suggestBtn">Suggest layer map…</button>
+          <button type="button" class="vl3d-kit-btn is-quiet" id="convertBtn">Convert process files…</button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Layout 3D Viewer</legend>
+        <label class="field"><span>Viewer address <small>(a viewer started with <code>--plugins &lt;probes&gt;/plugins</code>)</small></span><input id="sViewer" type="url" spellcheck="false" placeholder="http://127.0.0.1:8765"></label>
+        <p class="dlg-note" id="sViewerState"></p>
+      </fieldset>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="vl3d-kit-btn is-quiet" id="setExport">Export JSON</button>
+      <label class="vl3d-kit-btn is-quiet file-btn">Import JSON<input id="setImport" type="file" accept="application/json,.json"></label>
+      <button type="button" class="vl3d-kit-btn is-quiet" id="setReset">Defaults</button>
+      <span class="status-spring"></span>
+      <button type="button" class="vl3d-kit-btn is-quiet" id="setCancel">Cancel</button>
+      <button type="submit" class="vl3d-kit-btn is-primary" id="setOk">Apply</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="mapDlg" class="dlg dlg-wide" aria-labelledby="mapTitle">
+  <form method="dialog" id="mapForm">
+    <h2 id="mapTitle">Suggested layer map</h2>
+    <p class="dlg-note">From the layer names, stream numbers, z ranges and where cuts land (<code>rcprobe tech suggest-map</code>). Untick rows you do not want; the confirmed map is saved next to the recent list and used for this layout.</p>
+    <label class="field small-field"><span>Stream layer map <small>(optional Cadence map: name purpose layer datatype)</small></span><input id="mapStream" type="text" spellcheck="false"></label>
+    <div class="map-box" id="mapBox" aria-live="polite"></div>
+    <div class="dlg-actions">
+      <button type="button" class="vl3d-kit-btn is-quiet" id="mapRefresh">Suggest again</button>
+      <span class="status-spring"></span>
+      <button type="button" class="vl3d-kit-btn is-quiet" id="mapCancel">Cancel</button>
+      <button type="submit" class="vl3d-kit-btn is-primary" id="mapOk">Save and use</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="convDlg" class="dlg" aria-labelledby="convTitle">
+  <form method="dialog" id="convForm">
+    <h2 id="convTitle">Convert process files</h2>
+    <p class="dlg-note">EMX process file, ITF, ICT, Calibre xRC rules or a VL3D profile → <code>rcprobe.tech.v1</code> (<code>rcprobe tech convert</code>). Several files are merged; the first one wins. ITF / ICT import has not been validated against real files yet.</p>
+    <label class="field"><span>Files <small>(server-side paths, one per line, in priority order)</small></span><textarea id="convFiles" rows="3" spellcheck="false"></textarea></label>
+    <div class="set-grid">
+      <label class="field"><span>Format</span><select id="convFormat"><option value="auto">detect</option><option value="emx">EMX</option><option value="itf">ITF</option><option value="ict">ICT</option><option value="calibre">Calibre xRC</option><option value="vl3d">VL3D profile</option><option value="rcprobe">rcprobe.tech.v1</option></select></label>
+      <label class="field"><span>Name</span><input id="convName" type="text" spellcheck="false"></label>
+    </div>
+    <div class="tech-check" id="convOut" aria-live="polite"></div>
+    <div class="dlg-actions">
+      <button type="button" class="vl3d-kit-btn is-quiet" id="convRun">Convert</button>
+      <span class="status-spring"></span>
+      <button type="button" class="vl3d-kit-btn is-quiet" id="convCancel">Close</button>
+      <button type="submit" class="vl3d-kit-btn is-primary" id="convUse" disabled>Use as technology</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="envDlg" class="dlg" aria-labelledby="envTitle">
+  <form method="dialog">
+    <h2 id="envTitle">Environment</h2>
+    <p class="dlg-note">What RCprobe found on this machine (<code>rcprobe doctor</code>).</p>
+    <div id="envBox" aria-live="polite">checking…</div>
+    <div class="dlg-actions"><span class="status-spring"></span><button type="submit" class="vl3d-kit-btn is-primary">Close</button></div>
+  </form>
+</dialog>
+<script type="module" src="./ui/app.js"></script>
+</body>
+</html>

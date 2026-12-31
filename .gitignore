@@ -1,0 +1,10 @@
+# private process data and comparison inputs never enter the repository
+/private
+private/
+__pycache__/
+*.pyc
+*.egg-info/
+/runs/
+node_modules/
+build/
+dist/

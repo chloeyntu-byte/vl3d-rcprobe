@@ -1,0 +1,4 @@
+# The metadata is in setup.cfg: the setuptools that still supports Python 3.6 does not read a [project] table.
+[build-system]
+requires = ["setuptools>=40.8", "wheel"]
+build-backend = "setuptools.build_meta"

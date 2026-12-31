@@ -1,0 +1,92 @@
+/* RCprobe's modes inside Layout 3D Viewer: a panel in the inspector, table and detail in the dock.
+   Tables, forms, buttons and states come from the viewer's kit; this file only arranges them. */
+.rcp-panel { display: grid; gap: 10px; font-size: 12px; }
+.rcp-panel p { margin: 0; color: var(--muted); line-height: 1.5; }
+.rcp-panel a { color: var(--accent-2); }
+.rcp-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 3px 10px; margin: 0; }
+.rcp-facts dt { color: var(--muted); }
+.rcp-facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.rcp-facts .vl3d-kit-btn { min-height: 20px; min-width: 0; padding: 0 6px; }
+.rcp-status { min-height: 1.5em; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rcp-status:empty { min-height: 0; margin-top: -10px; }
+.rcp-status.is-warn { color: var(--text); }
+.rcp-status.is-error { color: var(--danger); }
+.rcp-fine { font-size: 11px; }
+.rcp-stopped { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* Quick | Full extraction */
+.rcp-switch { display: grid; gap: 6px; }
+.rcp-switch .vl3d-kit-field { grid-template-columns: minmax(0, 1fr); }
+.rcp-switch .vl3d-kit-field > .vl3d-kit-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.rcp-views { display: flex; gap: 4px; }
+.rcp-views .vl3d-kit-btn { min-height: 24px; padding: 0 8px; }
+.rcp-views [aria-pressed="true"] { background: var(--accent-2-soft); color: var(--accent-2); }
+/* dock: the table; its search row shares the line with the tabs, so that two more rows fit */
+.vl3d-dock-body > .rcp-dock-main { position: relative; height: 100%; min-width: 0; min-height: 0; }
+.rcp-dock-main .vl3d-kit-tabpanel { padding-top: 4px; }
+.rcp-dock-main .vl3d-kit-table-bar { position: relative; margin: -34px 34px 4px 230px; }
+.rcp-dock-main .vl3d-kit-tablist { overflow: visible; }
+.rcp-grow { position: absolute; top: 0; right: 0; }
+.rcp-grow .vl3d-kit-icon { transform: rotate(-90deg); }
+.rcp-dock-main.is-outdated .vl3d-kit-body { opacity: 0.62; }
+.rcp-prompt { display: grid; align-content: center; height: 100%; }
+.rcp-stale { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px; border: 1px solid color-mix(in srgb, var(--warn, #f0b12c) 45%, var(--line)); border-radius: 6px; line-height: 1.4; }
+.rcp-stale > span:not(.vl3d-kit-badge) { flex: 1; min-width: 12em; }
+.rcp-computing { position: absolute; inset: 60% 0 auto; color: var(--muted); text-align: center; pointer-events: none; }
+/* one net */
+.rcp-q-search { position: relative; }
+.rcp-q-search input, .rcp-q-search input:hover, .rcp-q-search input:focus { background: var(--surface-raised); }
+.rcp-q-search input { width: 100%; min-height: 32px; padding: 0 10px; font-size: 13px; }
+.rcp-q-list { position: absolute; z-index: 5; inset: calc(100% + 2px) 0 auto; max-height: 260px; overflow: auto; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface-raised, var(--panel)); box-shadow: var(--shadow, 0 8px 24px rgba(0, 0, 0, .3)); }
+.rcp-q-hit { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 5px 10px; cursor: pointer; }
+.rcp-q-hit:hover, .rcp-q-hit[aria-selected="true"] { background: var(--accent-2-soft); }
+.rcp-q-none { padding: 8px 10px; color: var(--muted); }
+.rcp-q-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rcp-q-body { display: grid; gap: 8px; }
+.rcp-q-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; }
+.rcp-q-head strong { min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+.rcp-q-sub { flex-basis: 100%; overflow-wrap: anywhere; }
+.rcp-quick .rcp-fine { color: var(--muted); }
+.rcp-q-bigs { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 6px; }
+.rcp-q-big { display: grid; align-content: start; gap: 1px; min-width: 0; padding: 7px 10px; }
+.rcp-q-big + .rcp-q-big { border-left: 1px solid var(--line); }
+.rcp-q-big > .rcp-fine { overflow-wrap: anywhere; line-height: 1.35; }
+.rcp-q-label { color: var(--muted); font-size: 11px; }
+.rcp-q-num { display: flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; }
+.rcp-q-num b { font-size: 21px; line-height: 1.25; }
+.rcp-q-num span { color: var(--muted); }
+.rcp-q-wait { min-height: 26px; color: var(--muted); font-style: italic; }
+.rcp-basis, .rcp-basis:hover { justify-self: start; min-height: 0; max-width: 100%; margin-top: 2px; padding: 0; border: 0; background: transparent; box-shadow: none; cursor: pointer; }
+.rcp-basis .vl3d-kit-badge, .rcp-q-big > .vl3d-kit-badge { justify-self: start; padding: 0 5px; font-size: 10.5px; }
+.rcp-basis:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-radius: 9px; }
+.rcp-basis:hover .vl3d-kit-badge { text-decoration: underline; }
+.rcp-rests { display: flex; flex-wrap: wrap; gap: 6px; }
+.rcp-rests:empty { display: none; }
+.rcp-q-delta { justify-self: start; padding: 0 5px; border-radius: 4px; background: var(--accent-2-soft); color: var(--accent-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.rcp-q-body.is-old { opacity: 0.5; pointer-events: none; }
+.rcp-q-quality { display: flex; align-items: center; gap: 8px; line-height: 1.35; }
+.rcp-q-quality > .vl3d-kit-badge { flex: none; }
+.rcp-q-foot { display: flex; align-items: center; min-height: 26px; }
+.rcp-q-coil { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; font-variant-numeric: tabular-nums; }
+.rcp-q-h { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0 -4px; font-size: 12px; }
+.rcp-q-h .rcp-fine { font-weight: 400; }
+.rcp-q-rows { display: grid; }
+.rcp-q-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto 3.6em; align-items: baseline; gap: 0 6px; min-height: 0; padding: 4px 4px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text); font-size: 12px; text-align: left; font-variant-numeric: tabular-nums; }
+.rcp-q-row:first-child { border-top: 0; }
+.rcp-q-row:hover { background: var(--accent-2-soft); }
+.rcp-q-row.is-r { grid-template-columns: minmax(0, 1fr) auto; }
+.rcp-q-row[aria-pressed="true"] { background: var(--accent-2-soft); }
+.rcp-q-chip { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; color: #10161a; font-size: 10.5px; font-style: normal; font-weight: 700; }
+.rcp-q-share { color: var(--muted); text-align: right; }
+.rcp-q-where { grid-column: 2 / -1; }
+.is-r .rcp-q-where { grid-column: 1 / -1; }
+.rcp-q-more > summary { color: var(--muted); cursor: pointer; }
+.rcp-q-more[open] > summary { margin-bottom: 8px; }
+.rcp-q-more > .rcp-facts { margin-bottom: 8px; }
+/* neighbours */
+.rcp-neighbours { height: 236px; }
+.rcp-neighbour { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.rcp-neighbour input { flex: none; width: 13px; height: 13px; margin: 0; }
+.rcp-neighbour span { overflow: hidden; text-overflow: ellipsis; }
+.rcp-leaders { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.rcp-leaders line { stroke: var(--accent-2); stroke-width: 1.25; }
+.rcp-leaders circle { fill: var(--accent-2); stroke: var(--surface); stroke-width: 1; }
